@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Robot Tour Controller for SJTU's 130th anniversary"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Robot Tour Controller for SJTU's 130th anniversary"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "RobotTour Controller"
+    },
+    {
+      "name": "all_reasons",
+      "value": "for the sake of SJTU"
+    }
+  ]
+}

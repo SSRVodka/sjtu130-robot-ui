@@ -1,10 +1,13 @@
 import http from '@ohos.net.http';
 import promptAction from '@ohos.promptAction';
+import window from '@ohos.window';
 import { common } from '@kit.AbilityKit';
 import { media } from '@kit.MediaKit';
 import fs from '@ohos.file.fs';
 import logger from '../utils/Logger';
 
+// NOT needed for now
+// import sttdemo from 'libentry.so';
 
 // ==================== 全局常量 ====================
 const POLL_INTERVAL_MS = 3000; // 状态轮询间隔
@@ -105,6 +108,7 @@ struct Index {
   aboutToAppear() {
     this.pollStatus();
     this.pollTimer = setInterval(() => this.pollStatus(), POLL_INTERVAL_MS);
+    this.keepScreenOn(true);
   }
 
   aboutToDisappear() {
@@ -114,6 +118,16 @@ struct Index {
 
   onPageHide() {
     this.releaseRecorder();
+  }
+  
+  // ==================== 屏幕常亮 ======================
+  async keepScreenOn(status: boolean) {
+    try {
+      let windowClass = await window.getLastWindow(this.context)
+      await windowClass.setWindowKeepScreenOn(status)
+    } catch (e) {
+      logger.warn(`failed to keep screen on: ${(e as Error).message}`)
+    }
   }
 
   // ==================== 网络请求功能 ====================

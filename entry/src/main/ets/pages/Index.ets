@@ -85,6 +85,8 @@ struct Index {
 
   // 录音核心对象
   private avRecorder?: media.AVRecorder;
+  private startingRecording: boolean = false;
+  private cancelStart: boolean = false;
   private fileFd: number | null = null;
   private audioPath: string = '';
   private context = getContext(this) as common.UIAbilityContext;
@@ -197,30 +199,55 @@ struct Index {
   }
 
   // ==================== 语音录音功能 ====================
-  async startRecording() {
+  async startRecording(): Promise<void> {
+    if (this.startingRecording || this.isRecording) return;
+    this.startingRecording = true;
+    this.cancelStart = false;
+    let path: string = '';
+    let file: fs.File | undefined = undefined;
+    let recorder: media.AVRecorder | undefined = undefined;
     try {
-      const cache = this.context.cacheDir;
-      this.audioPath = `${cache}/rec_${Date.now()}.m4a`;
-      const file = fs.openSync(this.audioPath, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE);
-      this.fileFd = file.fd;
-      this.avConfig.url = `fd://${this.fileFd}`;
+      path = `${this.context.cacheDir}/rec_${Date.now()}.m4a`;
+      file = await fs.open(path, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE);
+      if (this.cancelStart) return;
+      this.avConfig.url = `fd://${file.fd}`;
 
-      this.avRecorder = await media.createAVRecorder();
-      this.avRecorder.on('error', (err) => {
+      recorder = await media.createAVRecorder();
+      if (this.cancelStart) return;
+      recorder.on('error', (err) => {
         const msg: string = `recorder failed: ${err.message}`;
         logger.error(msg);
         promptAction.showToast({ message: msg });
       });
 
-      await this.avRecorder.prepare(this.avConfig);
-      await this.avRecorder.start();
+      await recorder.prepare(this.avConfig);
+      if (this.cancelStart) return;
+      await recorder.start();
+      if (this.cancelStart) return;
 
+      this.audioPath = path;
+      this.fileFd = file.fd;
+      this.avRecorder = recorder;
       this.isRecording = true;
       this.startRecordTimer();
     } catch (err) {
       const msg: string = `recorder startup failed: ${(err as Error).message}`;
       logger.error(msg);
       promptAction.showToast({ message: msg });
+    } finally {
+      if (file && !this.isRecording) {
+        try {
+          try {
+            if (recorder) await recorder.release();
+          } finally {
+            await fs.close(file);
+            await fs.unlink(path);
+          }
+        } catch (err) {
+          logger.warn(`recorder cleanup failed: ${(err as Error).message}`);
+        }
+      }
+      this.startingRecording = false;
     }
   }
 
@@ -331,6 +358,7 @@ struct Index {
   }
 
   private releaseRecorder() {
+    this.cancelStart = true;
     if (this.isRecording) this.stopRecording();
     clearInterval(this.recordTimer);
   }
